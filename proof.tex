@@ -1,0 +1,252 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\IfFileExists{xurl.sty}{\usepackage{xurl}}{\usepackage[hyphens]{url}}
+\makeatletter
+\newcommand{\fallbackseqsplit}[1]{\@tfor\next:=#1\do{\next\allowbreak}}
+\IfFileExists{seqsplit.sty}{\usepackage{seqsplit}}{\let\seqsplit\fallbackseqsplit}
+\makeatother
+\usepackage[hidelinks]{hyperref}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+\title{A Zero-Float Lower Bound $C_{117} \ge 1.144403 > 1.1444$ for the Reverse Sidorenko Constant via Gaussian-Rotated Lattice Discs and Five-Interval $Q_3$ Substitution}
+\author{Nakul Tiruviluamala\\
+\small\texttt{@theslyprofessor} (AI-assisted research, audited and verified by the author)}
+\date{December 29, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We establish an unrefereed, zero-float integer lower bound $C_{117} \ge 1.144403 > 11444/10000 = 1.1444$ for the reverse Sidorenko constant of 2-dimensional posets, improving the prior record of Vignali ($1.1426^*$, $1.142615 \le \psi_{\mathrm{Vig}} < 1.142616$ on $18{,}752$ elements) by more than $+0.001787$. The construction combines a $276$-element Gaussian-rotated cell-centered lattice disc $D^*_{86.5}(2, 1)$ (which reduces the order-ideal workload by $2.6\times$ relative to $D_{90}$ while raising the base value to $\ge 1.140609$) with an exact five-interval multinomial lower bound for substitution into the $9$-element self-conjugate half-grid $Q_3$ followed by three $N$-substitutions ($N = 158{,}976$ elements). Both the C order-ideal dynamic program (\texttt{dp\_simd\_v3.c}) and the pure-stdlib Python verifier (\texttt{certify\_117a.py}) use exclusively integer arithmetic without floating-point operations.
+\end{abstract}
+
+\section{Problem Definition and Reduction to a Single Finite Poset}
+
+Let $P$ be a finite poset of order dimension at most two, i.e., $P = L_1 \cap L_2$ for two linear orders $L_1, L_2$ on the same $n$-element ground set. Its \emph{conjugate} is $\overline{P} = L_1 \cap L_2^{\mathrm{rev}}$, so any two distinct elements are comparable in exactly one of $P$ and $\overline{P}$. By comparability invariance of linear extension counts \cite{Sid1991,Stanley1986}, the number $e(\overline{P})$ depends only on $P$ (and not on the choice of realizer $(L_1, L_2)$). Sidorenko \cite{Sid1991} proved $e(P)\,e(\overline{P}) \ge n!$. Following Bollob\'as, Brightwell, and Sidorenko \cite{BBS1999} and Chan and Pak \cite[Question~5.7]{CP2025}, the reverse Sidorenko constant is
+\[
+C_{117} := \sup_{P} \psi(P) = \lim_{n \to \infty} \left(\max_{|P|=n} \frac{e(P)\,e(\overline{P})}{n!}\right)^{1/n},
+\qquad
+\psi(P) := \left(\frac{e(P)\,e(\overline{P})}{|P|!}\right)^{1/|P|},
+\]
+where $P$ ranges over finite posets of dimension at most two.
+
+For any finite 2D poset $P$, the inequality $C_{117} \ge \psi(P)$ holds immediately by definition of the supremum. Moreover, to connect a single finite witness directly to the limit form, recall that the disjoint union $k \cdot P$ of $k$ copies of $P$ is 2D with conjugate $\overline{k \cdot P} = \overline{P} \oplus \dots \oplus \overline{P}$ (the $k$-fold ordinal sum). Since $e(k \cdot P) = \frac{(kn)!}{(n!)^k} e(P)^k$ and $e(\overline{k \cdot P}) = e(\overline{P})^k$, we have
+\[
+\frac{e(k \cdot P)\,e(\overline{k \cdot P})}{(kn)!}
+= \left(\frac{e(P)\,e(\overline{P})}{n!}\right)^k
+= \psi(P)^{kn},
+\]
+and adding $r \in \{0, \dots, n-1\}$ isolated points $Q = (k \cdot P) + A_r$ multiplies $e$ by $\binom{kn+r}{r} r!$ and leaves $e(\overline{Q}) = e(\overline{k \cdot P})$ unchanged, preserving $\frac{e(Q)e(\overline{Q})}{(kn+r)!} = \psi(P)^{kn}$ (hence $\psi(Q) = \psi(P)^{kn/(kn+r)} \to \psi(P)$ as $k \to \infty$). In particular, if $P_{\mathrm{final}}$ is any finite self-conjugate 2D poset ($P_{\mathrm{final}} \cong \overline{P_{\mathrm{final}}}$, so $e(\overline{P_{\mathrm{final}}}) = e(P_{\mathrm{final}})$) and $E_{\mathrm{final}} \le e(P_{\mathrm{final}})$ is a positive integer lower bound with $E_{\mathrm{final}}^2 D^N > T^N N!$ where $N = |P_{\mathrm{final}}|$, then
+\[
+C_{117} \ge \psi(P_{\mathrm{final}}) = \left(\frac{e(P_{\mathrm{final}})^2}{N!}\right)^{1/N} \ge \left(\frac{E_{\mathrm{final}}^2}{N!}\right)^{1/N} > \frac{T}{D}.
+\]
+
+\section{Gaussian-Rotated Lattice Disc $D^*_{86.5}(2, 1)$}
+
+For integers $(a_0, b_0) \neq (0, 0)$, define the Gaussian-integer rotation map $\rho_{a_0, b_0}(a, b) := (a_0 a - b_0 b,\, b_0 a + a_0 b)$. Take the cell-centered odd-coordinate disc of squared radius $346$ (corresponding to radius $\sqrt{86.5}$ in half-integer grid units):
+\[
+S_0 := \bigl\{(a, b) \in (2\mathbb{Z} + 1)^2 : a^2 + b^2 \le 346\bigr\},
+\qquad
+S := \rho_{2, 1}(S_0) = \bigl\{(2a - b,\, a + 2b) : (a, b) \in S_0\bigr\}.
+\]
+Counting odd positive pairs $(a, b)$ with $a^2 + b^2 \le 346$ row by row ($a = 1, 3, \dots, 17$) gives $9 + 9 + 9 + 9 + 8 + 8 + 7 + 6 + 4 = 69$ points per quadrant (including the boundary shell $15^2 + 11^2 = 346$), so $|S_0| = 276$. Because $\det \begin{pmatrix} 2 & -1 \\ 1 & 2 \end{pmatrix} = 5 \neq 0$, $\rho_{2, 1}$ is injective and $|S| = 276$.
+
+Endow $S$ with the two strict linear orders $L_1 = \mathrm{lex}(x, -y)$ and $L_2 = \mathrm{lex}(y, x)$, and set $P := L_1 \cap L_2$. Then for distinct $(x, y), (x', y') \in S$,
+\[
+(x, y) <_P (x', y') \iff x < x' \text{ and } y \le y',
+\qquad
+(x, y) <_{\overline{P}} (x', y') \iff x \le x' \text{ and } y > y'.
+\]
+
+\begin{lemma}[Exact Self-Conjugacy and Central Anti-Isomorphism]
+Let $S_0 \subset \mathbb{Z}^2$ be finite and invariant under the quarter-turn $(a, b) \mapsto (b, -a)$, and let $S = \rho_{a_0, b_0}(S_0)$ with $(a_0, b_0) \neq (0, 0)$.
+\begin{enumerate}
+\item The quarter-turn $\phi(x, y) = (y, -x)$ maps $S$ bijectively onto $S$ and is a poset isomorphism $P \xrightarrow{\sim} \overline{P}$. Hence $e(P) = e(\overline{P})$.
+\item The half-turn $\tau(x, y) = (-x, -y) = \phi(\phi(x, y))$ maps $S$ bijectively onto $S$ and is a poset anti-isomorphism $P \xrightarrow{\sim} P^{\mathrm{op}}$. When $n = |S|$ is even, letting $f(I) := e(I)$ denote the linear extension count of an order ideal $I \subseteq P$,
+\[
+e(P) = \sum_{|I| = n/2} f(I)\,f(\tilde{I}), \qquad \tilde{I} := P \setminus \tau(I).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For $(a, b) \in S_0$, $\rho_{a_0, b_0}(b, -a) = (a_0 b + b_0 a,\, b_0 b - a_0 a) = (y, -x) = \phi(\rho_{a_0, b_0}(a, b))$, so $\phi(S) = S$ and $\phi$ is a bijection. For distinct $(x, y), (x', y') \in S$,
+\[
+\phi(x, y) <_{\overline{P}} \phi(x', y')
+\iff y \le y' \text{ and } -x > -x'
+\iff x < x' \text{ and } y \le y'
+\iff (x, y) <_P (x', y'),
+\]
+showing $P \cong \overline{P}$. Similarly, $\tau(x', y') <_P \tau(x, y) \iff -x' < -x \text{ and } -y' \le -y \iff (x, y) <_P (x', y')$. Every linear extension of $P$ splits uniquely at position $n/2$ into a linear extension of an order ideal $I$ of size $n/2$ followed by a linear extension of the filter $P \setminus I$; applying the anti-isomorphism $\tau$ bijects linear extensions of $P \setminus I$ with linear extensions of the order ideal $\tilde{I} = \tau(P \setminus I) = P \setminus \tau(I)$ of size $n/2$.
+\end{proof}
+
+In finite rotational scans over small lattice discs, $(a_0, b_0) = (2, 1)$ ($\theta = \arctan(1/2) \approx 26.565^\circ$) gave the highest observed $\psi(P)$ per order ideal among tested rational rotations, radial weightings, and boundary perturbations. For $D^*_{86.5}(2, 1)$, the distinct $y$-coordinates are the $m = 42$ odd integers in $[-41, 41]$, yielding $42$ horizontal chains of palindromic lengths $G_{\mathrm{len}}[k] = G_{\mathrm{len}}[41 - k]$, $13{,}248{,}252{,}291$ order ideals of size $\le 138$, max level width $W[138] = 266{,}708{,}356$, and $26{,}229{,}796{,}226$ total order ideals ($2.6\times$ fewer than $D_{90}$ in \cite{Vig2026}).
+
+\section{General Substitution and Five-Interval $Q_3$ Decomposition}
+
+\begin{lemma}[Lexicographic Substitution for 2D Posets]
+Let $R$ be a finite 2D poset on $m$ elements and $P$ be a finite 2D poset on $n$ elements. The lexicographic substitution $R[P]$ (replacing each element of $R$ by a copy of $P$) has dimension at most two, satisfies $\overline{R[P]} \cong \overline{R}[\overline{P}]$ at the comparability-graph level (so $e(\overline{R[P]}) = e(\overline{R}[\overline{P}])$ by comparability invariance \cite{Sid1991,Stanley1986}), and satisfies
+\[
+e(R[P]) = F_R(n)\,e(P)^m, \qquad F_R(n) := e(R[C_n, \dots, C_n]),
+\]
+where $C_n$ is the $n$-element chain. If both $R$ and $P$ are self-conjugate, then $e(\overline{R[P]}) = e(R[P])$.
+\end{lemma}
+
+\begin{proof}
+Given realizers $(L_1^R, L_2^R)$ of $R$ and $(L_1^P, L_2^P)$ of $P$, the lexicographic linear orders $L_1 = L_1^R[L_1^P]$ and $L_2 = L_2^R[L_2^P]$ satisfy $L_1 \cap L_2 = R[P]$ and $L_1 \cap L_2^{\mathrm{rev}} = \overline{R}[\overline{P}]$. Every linear extension of $R[P]$ restricts on each of the $m$ blocks to an arbitrary linear extension of $P$ (giving $e(P)^m$ independent choices); replacing the $n$ elements of each block in the order determined by its chosen linear extension produces a unique linear extension of $R[C_n, \dots, C_n]$, establishing the bijection.
+\end{proof}
+
+For the $4$-element self-conjugate poset $N = \{(b+a, b-a) : a, b \in \{-1, 1\}\}$ ($e(N) = 5$), Sidorenko's substitution trick \cite{Sid1991,BBS1999} has the well-known closed form
+\[
+F_N(r) = \frac{1}{2}\left(\binom{4r}{2r} + \binom{2r}{r}^2\right).
+\]
+For the $9$-element self-conjugate half-grid $Q_3 = \{(j+i, j-i) : i, j \in \{-1, 0, 1\}\}$ ($e(Q_3) = 687$), we derive an exact five-interval multinomial formula for $F_{Q_3}(r)$ and a rigorous non-negative subset lower bound.
+
+\begin{lemma}[Exact Five-Interval Decomposition of $F_{Q_3}(r)$ and Windowed Lower Bound]
+Let $r \ge 2$ be an integer and set $M := 2r$. Define $D_1[x][y] := \mathbf{1}_{0 \le x \le 2r,\, 0 \le y \le r}\binom{r - 1 + x + y}{r - 1,\, x,\, y}$ and define $P[x][y]$ for $x \ge 0, y \ge 0$ by the 2D Pascal recurrence
+\[
+P[x][y] = D_1[x][y] + P[x - 1][y] + P[x][y - 1],
+\]
+with boundary convention $P[x][y] = 0$ whenever $x < 0$ or $y < 0$. Set $D[u][v] := P[r + u][v]$ for $0 \le u, v \le M$. Then:
+\begin{enumerate}
+\item Every entry of $D_1$, $P$, and $D$ is a non-negative integer, and
+\begin{equation}
+F_{Q_3}(r) = \sum_{u=0}^{M} \sum_{v=0}^{M} \sum_{u'=u}^{M} \sum_{v'=v}^{M}
+D[u][v]\,\binom{r - 2 + (u' - u) + (v' - v)}{r - 2,\; u' - u,\; v' - v}\,D[M - v'][M - u'].
+\label{eq:fq3}
+\end{equation}
+\item Grouping by diagonals $s = u + v \in [0, 2M]$, $s' = u' + v' \in [s, 2M]$, and $d = s' - s$, define the non-negative polynomials
+\[
+f_s(z) := \sum_{u = \max(0, s - M)}^{\min(s, M)} D[u][s - u]\,z^u,
+\qquad
+b_{s'}(z) := \sum_{u' = \max(0, s' - M)}^{\min(s', M)} D[M - s' + u'][M - u']\,z^{u'},
+\]
+and write $\langle \sum_k \alpha_k z^k,\, \sum_k \beta_k z^k \rangle := \sum_k \alpha_k \beta_k$. Then
+\begin{equation}
+F_{Q_3}(r) = \sum_{s=0}^{2M} \sum_{d=0}^{2M-s} \binom{r - 2 + d}{r - 2}\,\bigl\langle (1 + z)^d f_s(z),\, b_{s+d}(z) \bigr\rangle.
+\label{eq:fq3-diag}
+\end{equation}
+\item For any integers $W_s, W_u \ge 0$, restricting the outer indices to $s \in [\max(0, r - W_s), \min(2M, r + W_s)]$, $s' \in [\max(0, 3r - W_s), \min(2M, 3r + W_s)]$, truncating $f_s(z)$ to $u \le \min(W_u, s, M)$, and during iterative multiplication by $(1 + z)$ retaining only coefficients of $z^{u'}$ for $u' \in [\max(0, r - W_u), \min(M, r + W_u)]$ (discarding inflow from $u' - 1 < \max(0, r - W_u)$) produces an integer $F_{Q_3,\mathrm{LB}}(r; W_s, W_u)$ satisfying
+\[
+0 \le F_{Q_3,\mathrm{LB}}(r; W_s, W_u) \le F_{Q_3}(r).
+\]
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Partition $Q_3[C_r]$ into its three columns ($i = -1, 0, 1$), which are three disjoint chains of length $3r$: $A = (a_1 < a_2 < a_3)$, $B = (b_1 < b_2 < b_3)$, and $C = (c_1 < c_2 < c_3)$, where each block $a_k, b_k, c_k$ is a copy of $C_r$. From the coordinates $(j+i, j-i)$ under $x < x', y \le y'$, the cross-column cover relations of $Q_3$ are exactly
+\[
+a_1 < b_2,\quad a_2 < b_3,\quad b_1 < a_3, \qquad b_1 < c_2,\quad b_2 < c_3,\quad c_1 < b_3,
+\]
+and the sole $A$-$C$ relation $a_1 < c_3$ is implied by $a_1 < b_2 < c_3$.
+
+Because $r \ge 2$, the four boundary elements of $B$, namely $e_1 = \max(b_1)$, $e_2 = \min(b_2)$, $e_3 = \max(b_2)$, and $e_4 = \min(b_3)$, are distinct and satisfy $e_1 < e_2 < e_3 < e_4$ in every linear extension $\pi$ of $Q_3[C_r]$. Let $(x_t, y_t)$ be the number of elements of $(A, C)$ preceding $e_t$ in $\pi$ ($t = 1, 2, 3, 4$). Then $0 \le x_1 \le x_2 \le x_3 \le x_4 \le 3r$ and $0 \le y_1 \le y_2 \le y_3 \le y_4 \le 3r$. The six cross-column relations hold if and only if
+\[
+x_1 \le 2r,\quad y_1 \le r,\qquad x_2 \ge r,\qquad y_3 \le 2r,\qquad x_4 \ge 2r,\quad y_4 \ge r.
+\]
+Conditioned on the four pairs $(x_t, y_t)$, the five open segments of $\pi$ delimited by $e_1 < e_2 < e_3 < e_4$ are independent interleavings of chain segments:
+\begin{itemize}
+\item Before $e_1$: $r - 1$ remaining elements of $b_1$, $x_1$ elements of $A$, and $y_1$ elements of $C$, giving $\binom{r - 1 + x_1 + y_1}{r - 1,\, x_1,\, y_1} = D_1[x_1][y_1]$ ways.
+\item Between $e_1$ and $e_2$: $0$ elements of $B$, $x_2 - x_1$ of $A$, and $y_2 - y_1$ of $C$, giving $\binom{(x_2 - x_1) + (y_2 - y_1)}{x_2 - x_1}$ ways.
+\item Between $e_2$ and $e_3$: $r - 2$ interior elements of $b_2$, $x_3 - x_2$ of $A$, and $y_3 - y_2$ of $C$, giving $\binom{r - 2 + (x_3 - x_2) + (y_3 - y_2)}{r - 2,\, x_3 - x_2,\, y_3 - y_2}$ ways.
+\item Between $e_3$ and $e_4$: $0$ elements of $B$, $x_4 - x_3$ of $A$, and $y_4 - y_3$ of $C$, giving $\binom{(x_4 - x_3) + (y_4 - y_3)}{x_4 - x_3}$ ways.
+\item After $e_4$: $r - 1$ remaining elements of $b_3$, $3r - x_4$ of $A$, and $3r - y_4$ of $C$, giving $\binom{r - 1 + (3r - x_4) + (3r - y_4)}{r - 1,\, 3r - x_4,\, 3r - y_4}$ ways.
+\end{itemize}
+Summing the first two intervals over $0 \le x_1 \le \min(2r, x_2)$ and $0 \le y_1 \le \min(r, y_2)$ yields exactly $P[x_2][y_2]$ by the 2D Pascal convolution identity. Setting $u = x_2 - r \in [0, M]$, $v = y_2 \in [0, M]$, $u' = x_3 - r \in [u, M]$, and $v' = y_3 \in [v, M]$ gives $P[x_2][y_2] = D[u][v]$. By reversal symmetry swapping $(A, C)$ and $(x_4, y_4) \mapsto (3r - y_4, 3r - x_4)$ (mapping $x_4 \ge 2r, y_4 \ge r$ to $3r - y_4 \le 2r, 3r - x_4 \le r$), summing the last two intervals over $x_4 \ge \max(2r, x_3), y_4 \ge \max(r, y_3)$ equals $P[3r - y_3][3r - x_3] = D[M - v'][M - u']$. This proves \eqref{eq:fq3}.
+
+Using $\binom{r - 2 + \Delta u + \Delta v}{r - 2,\, \Delta u,\, \Delta v} = \binom{r - 2 + d}{r - 2}\binom{d}{\Delta u}$ where $d = \Delta u + \Delta v = s' - s$, the coefficient of $z^{u'}$ in $(1 + z)^d f_s(z)$ is $\sum_{u} D[u][s - u]\binom{d}{u' - u}$, establishing \eqref{eq:fq3-diag}.
+
+For part (3), every coefficient of $D_1, P, D, f_s, b_{s'}$, and $(1 + z)^d$ is non-negative. In \texttt{certify\_117a.py}, the loop limits restrict the summation to a subset of $(s, s', u, u')$, and the array \texttt{vec} tracks a subset of non-negative monomial coefficients inside $[u'_{\mathrm{lo}}, u'_{\mathrm{hi}}]$: replacing out-of-window values by $0$ (never clamping lookup indices to boundary entries) strictly drops non-negative contributions from \eqref{eq:fq3-diag}. Moreover, for every retained $s' \in [s'_{\mathrm{lo}}, s'_{\mathrm{hi}}]$ and $u' \in [\max(u'_{\mathrm{lo}}, s' - M), \min(u'_{\mathrm{hi}}, M, s')]$, the indices $a = M - (s' - u')$ and $b = M - u'$ satisfy $0 \le a \le M$, $0 \le b \le M$, and $(r + a) + b = 5r - s' \le 5r - s'_{\mathrm{lo}} \le \max_{xy}$, so every read of $P[r + a][b]$ lies strictly inside the precomputed table (enforced by an explicit error guard in \texttt{certify\_117a.py}).
+\end{proof}
+
+\section{Zero-Float Floor-Shifted Integer DP (\texttt{dp\_simd\_v3.c})}
+
+In contrast to \cite{Vig2026}, which relied on IEEE-754 \texttt{binary64} arithmetic and a rounding-error lemma, our C order-ideal engine \texttt{dp\_simd\_v3.c} contains zero floating-point types, headers, or operations (verified by a single-pass lexical audit in \texttt{audit\_dp\_engine.py}).
+
+\begin{lemma}[Exact Integer Floor-Shift, Short-Circuit, and Concurrency Invariants]
+Let $P$ be a 2D poset on $n$ distinct points partitioned into $m$ horizontal chains of constant $y$, sorted by increasing $y$ and within each chain by increasing $x$ (compressed to $\{0, \dots, U - 1\}$ with sentinel $U$). For a prefix of chains $0, \dots, a - 1$, let $\mu \in \{0, \dots, U\}$ be the running minimum of the first excluded compressed $x$-coordinate among prefix chains.
+\begin{enumerate}
+\item \emph{Downward floor-shift and zero overflow:} At level $s = 0$, $A_0[0] = 1$, $\sigma_0 = 0$. Before computing level $s \ge 1$, the main thread computes a single global shift $d \ge 0$ minimal such that $(\max A_{s-1} \gg d) \le \lfloor (2^{32} - 1)/m \rfloor$, shifts every entry of $A_{s-1}$ right by $d$ in place before any worker reads $A_{s-1}$, and sets $\sigma_s = \sigma_{s-1} + d$. Because each of the $m$ rows is a chain, every order ideal $I$ of size $s$ has at most $m$ lower covers $J$ of size $s - 1$. Hence every sum in $A_s$ is at most $m \cdot \lfloor (2^{32} - 1)/m \rfloor \le 2^{32} - 1$ (zero unsigned overflow), and by induction $A_s[\mathrm{rank}(I)] \cdot 2^{\sigma_s} \le e(I)$ pointwise.
+\item \emph{Subset-cardinality short-circuit:} Whenever $I$ and a lower cover $J = I \setminus \{e_k\}$ first diverge at chain $k \le b - 1$, $J$ excludes an earlier element on chain $k$ than $I$, so $\mu_J \le \mu_I$. Because predecessor edges go only to chains of smaller or equal $y$, a suffix completion valid under $\mu_J$ is automatically valid under $\mu_I$: $S(\mu_J) \subseteq S(\mu_I)$, hence $c_J := |S(\mu_J)| \le |S(\mu_I)| =: c_I$. When $c_J = c_I$, the suffix sets are identical and share identical lexicographic ranks within their contiguous slices in \texttt{prev} and \texttt{cur}, so \texttt{dst[t] += src[t]} adds each lower cover $J$ to its exact upper cover $I$ without recursion.
+\item \emph{Lock-free determinism and 256-bit MITM sum:} Level $s$ is partitioned by prefix jobs at fixed depth $d \le 5$ whose output slices $[\mathrm{idx}_I, \mathrm{idx}_I + w_I)$ partition \texttt{cur} disjointly, while \texttt{prev}, \texttt{G\_cnt}, and \texttt{G\_jobs} are read-only during parallel execution. All threads join at a barrier before the global maximum is taken. At $s = n/2 = 138$, central symmetry $\tau$ maps chain $k$ to chain $m - 1 - k$ and reverses $x$, so the complement ideal $\tilde{I}$ has chain heights $h'_k = G_{\mathrm{len}}[k] - h_{m - 1 - k}$. Accumulating $\sum_{|I|=138} A_{138}[I] A_{138}[\tilde{I}]$ in 256-bit unsigned arithmetic ($< 2.7 \cdot 10^8 \cdot 2^{64} < 2^{93} \ll 2^{256}$) gives an exact sum of floored products satisfying $E_0 = \mathrm{mant} \cdot 2^{2\sigma_{138}} \le e(P)$.
+\end{enumerate}
+\end{lemma}
+
+Executing \texttt{dp\_simd\_v3.c} on $D^*_{86.5}(2, 1)$ ($n = 276$, $m = 42$, $2$ threads, $48\text{m}\,40\text{s}$, $\approx 2.13\text{ GiB}$ RAM) yields
+\[
+E_0 = 8040700745815795051398 \cdot 2^{876} \le e\bigl(D^*_{86.5}(2, 1)\bigr),
+\]
+certifying base value $\psi(D^*_{86.5}(2, 1)) \ge 1.140609$.
+
+\section{Certified Progression, Main Theorem, and TCB Accounting}
+
+\begin{theorem}
+Let $P = D^*_{86.5}(2, 1)$ ($n = 276$) and $P_{\mathrm{final}} = N^3[Q_3[P]]$ ($N = 158{,}976$). Assuming the zero-float C base DP inequality $E_0 \le e(P)$ above, exact pure-stdlib integer arithmetic in \texttt{certify\_117a.py} proves
+\[
+E_{\mathrm{final}} := F_N(39744)\,F_N(9936)^4\,F_N(2484)^{16}\,F_{Q_3,\mathrm{LB}}(276; 48, 62)^{64}\,E_0^{576} \le e(P_{\mathrm{final}}),
+\]
+$e(\overline{P_{\mathrm{final}}}) = e(P_{\mathrm{final}})$, and the strict exact integer inequalities
+\[
+E_{\mathrm{final}}^2 \cdot 10^{6 N} > 1144403^N \cdot N!,
+\qquad
+E_{\mathrm{final}}^2 \cdot 10^{6 N} < 1144404^N \cdot N!,
+\]
+establishing $C_{117} \ge \psi(P_{\mathrm{final}}) \ge 1.144403 > 11444/10000 = 1.1444$. By contrast, directly evaluating the verbatim integer $E_{\mathrm{Vig}} = 853412983056466540338529304 \cdot 10^{280}$ from \texttt{constants/117a.md} \cite{Vig2026} through three $N$-substitutions ($N = 18{,}752$) proves $1.142615 \le \psi_{\mathrm{Vig}} < 1.142616$, so the new bound strictly improves \cite{Vig2026} by more than $+0.001787$.
+\end{theorem}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Stage & Poset size & Certified lower bound & Method \\
+\midrule
+Base $P = D^*_{86.5}(2,1)$ & $276$ & $\ge 1.140609$ & Zero-float C DP (\texttt{dp\_simd\_v3.c}) \\
+$Q_3[P]$ & $2{,}484$ & $\ge 1.143954$ & Pure-Python $F_{Q_3,\mathrm{LB}}(276; 48, 62)$ ($10.8\text{s}$) \\
+$N^3[Q_3[P]]$ & $158{,}976$ & $\ge 1.144403$ & Pure-Python exact $F_N$ + big-int check \\
+Prior \cite{Vig2026} $N^3[D_{90}]$ & $18{,}752$ & $\in [1.142615, 1.142616)$ & Recomputed from \texttt{constants/117a.md} \\
+\bottomrule
+\end{tabular}
+\caption{Exact integer progression verified by \texttt{certify\_117a.py} under \texttt{python3 -B -O -I -S -W error} ($29.26\text{s}$ real, $53.1\text{ MiB}$ peak RSS, $7/7$ planted-error negative controls rejected).}
+\end{table}
+
+\paragraph{Honest TCB Disclosure and Provenance.}
+The script \texttt{certify\_117a.py} proves every algebraic, symmetry, level-width, substitution, and big-integer step downstream of $E_0$ in $29.26\text{s}$ of zero-float, zero-assert stdlib Python. The single base inequality $E_0 \le e(D^*_{86.5}(2,1))$ is not recomputed in Python; it rests on \texttt{dp\_simd\_v3.c}. The $48\text{m}\,40\text{s}$ production run executed on pre-hardening source \texttt{\seqsplit{0b74e206fba2af709ea0faa4e825a291d5248f0ddc44115eed3543329a23482a}}; post-audit hardening (\texttt{\seqsplit{974c4252df68faeb1913a07c218193303342db3056e29fab0a2447d90036d4c1}}) replaced raw \texttt{assert}s with unconditional \texttt{REQUIRE} aborts, tightened input parsing ($n < 2$, $n \ge 512$, duplicates), widened center coordinates to \texttt{int64\_t}, checked \texttt{realloc}/\texttt{pthread\_create}, and added an optional non-MITM test flag without altering the DP recurrence, ranking, shift, or MITM loops. The audit suite \texttt{audit\_dp\_engine.py} compiles both \texttt{dp\_simd\_v3.c} (\texttt{u32} and \texttt{u64}) and independent PULL-DFS engine \texttt{dp\_probe.c} fresh from source with \texttt{-O3 -Wall -Wextra -pthread} and passes all four gates ($10/10$ brute-force small posets with \texttt{1T==2T} and \texttt{MITM==full}, $5/5$ medium posets against \texttt{dp\_probe.c}, and strict lower-bound brackets on $Q_{12}$ and $Q_{13}$ CRT benchmarks from \cite{Vig2026}).
+
+\begin{table}[h]
+\centering
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Artifact & SHA-256 Digest \\
+\midrule
+\texttt{certify\_117a.py} & \texttt{\seqsplit{fb8b5ae310d61cc5166324832e742cc5a00ca5356323c7ccb4d3321b86a298fc}} \\
+\texttt{witness\_117a.json} & \texttt{\seqsplit{16213ce2d5989eee61d468d0202c607dca6af424eabe827fbd2bef4673e15873}} \\
+\texttt{dp\_simd\_v3.c} & \texttt{\seqsplit{974c4252df68faeb1913a07c218193303342db3056e29fab0a2447d90036d4c1}} \\
+\texttt{dp\_probe.c} & \texttt{\seqsplit{84327e939e1d2e8fe488adc71a72373301da7679d1cdc7729482a50dd164a26a}} \\
+\texttt{audit\_dp\_engine.py} & \texttt{\seqsplit{0c1e2b0a8aa554ef44428ac669aa1c0a05f433d92515be3b80ac583a9c767c5e}} \\
+\texttt{dstar\_86\_5\_rot21.txt} & \texttt{\seqsplit{04d659895eb93dabcad661f8f195105ad81ffb19a704929ecd4f539b892d1337}} \\
+\bottomrule
+\end{tabular}
+\caption{SHA-256 digests of all code and data artifacts in the standalone repository.}
+\end{table}
+
+\begin{thebibliography}{9}
+\bibitem{Sid1991} A.~Sidorenko, \emph{Inequalities for the number of linear extensions}, Order \textbf{8} (1991), 331--340.
+\bibitem{Stanley1986} R.~P.~Stanley, \emph{Two poset polytopes}, Discrete Comput.\ Geom.\ \textbf{1} (1986), 9--23.
+\bibitem{BBS1999} B.~Bollob\'as, G.~Brightwell, and A.~Sidorenko, \emph{Geometrical techniques for estimating numbers of linear extensions}, European J.\ Combin.\ \textbf{20} (1999), 329--335.
+\bibitem{CP2025} S.~H.~Chan and I.~Pak, \emph{Linear extensions of finite posets}, EMS Surv.\ Math.\ Sci.\ (2025); \url{https://arxiv.org/abs/2311.02743}.
+\bibitem{Vig2026} B.~Vignali, \emph{An improved lower bound for the reverse Sidorenko constant via lattice discs}, Zenodo, 17 Dec 2026, \url{https://doi.org/10.5281/zenodo.25327694}.
+\end{thebibliography}
+
+\end{document}
